@@ -344,9 +344,12 @@ class Heap:
         #           записать в self.log (vm.steps, self.used, 'alloc').
         # TODO 6.3  Перед созданием: если не no_limit и used + (n+1) > capacity —
         #           self.collect(vm); если места всё равно нет — VMError('OUT OF MEMORY').
+        if not self.no_limit and self.used + (n + 1) > self.capacity:
+            self.collect(vm)
+            if self.used + (n + 1) > self.capacity:
+                raise VMError('OUT OF MEMORY')
         if not isinstance(n, int) or not 1 <= n <= 4096:
             raise VMError(f'NEW: недопустимый размер {n}, нужно 1…4096')
-
         obj = HeapObject(n)
         if fill != 0:
             obj.items = [fill] * n
@@ -357,6 +360,10 @@ class Heap:
         self.log.append((vm.steps, self.used, 'alloc'))
         return obj
 
+    # self.items = [fill] * n  # элементы: числа или ссылки (HeapObject)
+    # self.alive = True  # False — объект освобождён сборщиком
+    # self.marked = False
+
     def collect(self, vm):
         """Сборка мусора «пометка и очистка» (mark & sweep). Глава 6."""
         # TODO 6.2  1) gc_count += 1, запись в log (vm.steps, used, 'gc_before')
@@ -365,7 +372,27 @@ class Heap:
         #           3) очистка: непомеченные -> alive = False, вернуть их слоты,
         #              помеченным снять пометку
         #           4) запись в log (vm.steps, used, 'gc_after')
-        raise NotImplementedError('Глава 6: Heap.collect')
+        todo = [v for v in vm.roots() if isinstance(v, HeapObject)]
+        self.gc_count +=1
+        self.log.append((vm.steps, self.used, 'gc_before'))
+        while todo:
+            obj = todo.pop()
+            if obj.marked: continue
+            obj.marked = True
+            for v in obj.items:
+                if isinstance(v, HeapObject):
+                    todo.append(v)
+        survivors = []
+        for ob in self.objects:
+            if ob.marked:
+                ob.marked = False
+                survivors.append(ob)
+            else:
+                ob.alive = False
+                self.used -= len(ob.items) + 1
+                self.freed += 1
+        self.objects = survivors
+        self.log.append((vm.steps, self.used, 'gc_after'))
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -560,13 +587,7 @@ class VM:
     #   op_load, op_store, op_gload, op_gstore, op_jmp, op_jz, op_jnz,
     #   op_print, op_printc, op_assert                                  (глава 3)
     #   op_call, op_ret, op_new, op_getf, op_setf, op_len, op_meminfo, op_pix (глава 4)
-    #
-    # Пример для разгона:
-    #
-    #   def op_add(self, args):
-    #       b = self.pop_int()          # вершина — второй операнд!
-    #       a = self.pop_int()
-    #       self.push(wrap32(a + b))
+
     def _binary(self, f):
         b = self.pop_int()          # вершина: второй операнд
         a = self.pop_int()
@@ -724,7 +745,10 @@ class VM:
         """Все значения, с которых сборщик начинает обход:
         стек операндов, локальные ВСЕХ кадров, глобальные."""
         # TODO 6.1  Удобно сделать генератором:  yield from self.stack  и т. д.
-        raise NotImplementedError('Глава 6: VM.roots')
+        yield from self.stack
+        for fr in self.frames:
+            yield from fr.locals
+        yield from self.globals
 
 
 def _short(v):
