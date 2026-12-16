@@ -2,3 +2,4 @@
 __pycache__/
 *.pyc
 broken.kv6
+.DS_Store

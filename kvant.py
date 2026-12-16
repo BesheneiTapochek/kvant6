@@ -287,7 +287,19 @@ def java_mod(a: int, b: int) -> int:
 # Пока команды нет в словаре, машина честно останавливается на ней
 # с ошибкой «неизвестная команда 0x40».
 
-HIDDEN = {}
+def x1(a, b):
+     return wrap32(a << (b & 31))
+
+def x2(a, b):
+    return wrap32((a & 0xFFFFFFFF) >> (b & 31))
+
+def x3(a, b):
+    u = a & 0xFFFFFFFF
+    n = b & 31
+    return wrap32(((u << n) | (u >> (32 - n))) & 0xFFFFFFFF)
+
+
+HIDDEN = {'X1': x1, 'X2': x2, 'X3': x3}
 
 
 # ════════════════════════════════════════════════════════════════════════
