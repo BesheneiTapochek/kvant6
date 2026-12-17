@@ -787,7 +787,27 @@ def save_png(screen, path, scale=10):
 def plot_heap(log, capacity, path):
     """График занятости кучи (глава 6). По горизонтали — номер команды, по вертикали — used."""
     # TODO 6.4  matplotlib: точки из log, линия ёмкости (axhline), моменты сборок.
-    print('(график кучи ещё не написан — глава 6)')
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    xs = [e[0] for e in log]
+    ys = [e[1] for e in log]
+    gcs = [e[0] for e in log if e[2] == 'gc_before']
+
+    fig, ax = plt.subplots(figsize=(10, 4))
+    ax.plot(xs, ys, drawstyle='steps-post', lw=1, label='занято, слотов')
+    ax.axhline(capacity, color='red', ls='--', label=f'ёмкость ({capacity})')
+    for i, x in enumerate(gcs):
+        ax.axvline(x, color='gray', alpha=0.3, lw=0.8,
+                   label='сборка мусора' if i == 0 else None)
+    ax.set_xlabel('номер команды')
+    ax.set_ylabel('занято, слотов')
+    ax.set_title('Занятость кучи')
+    ax.legend(loc='lower right')
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
 BENCH_EXPECTED = 'БЕНЧМАРК: КОЛЛАЦ, N = 5000\nЛУЧШЕЕ n = 3711, ДЛИНА = 237\nСУММА ДЛИН = 387940\n'
